@@ -1,1 +1,10 @@
-BasedOnStyle: Google
+BasedOnStyle: LLVM
+ColumnLimit: 100
+# 指针对齐方式
+PointerAlignment: Left
+# 单行 if 语句允许在没有 else 的情况下写在同一行
+AllowShortIfStatementsOnASingleLine: WithoutElse
+# 单行循环语句允许写在同一行
+AllowShortLoopsOnASingleLine: true
+# 缩进 case 标签
+IndentCaseLabels: true

@@ -1,9 +1,4 @@
-﻿/*
-Author: twoone3
-Last change: 2026.10.21
-Github: https://github.com/twoone-3/json
-*/
-#pragma once
+﻿#pragma once
 
 #if defined(__clang__) || defined(__GNUC__)
 #define CPP_STANDARD __cplusplus
@@ -32,16 +27,16 @@ class Value;
 // Numbers are kept in the exact representation they were written in, so that
 // a document survives a parse/serialize round trip without losing precision:
 //
-//   - kDouble : an IEEE-754 double (fractions, exponents, "-0")
-//   - kInt    : a signed 64 bit integer
-//   - kUInt   : an unsigned 64 bit integer (values above INT64_MAX)
+//   - Double : an IEEE-754 double (fractions, exponents, "-0")
+//   - Int    : a signed 64 bit integer
+//   - UInt   : an unsigned 64 bit integer (values above INT64_MAX)
 //
 // RFC 8259 allows implementations to limit the range and the precision of the
 // numbers they accept, so values that cannot be represented at all (for
 // example "1e400") are rejected by the reader.
 class Number {
- public:
-  enum class Kind : uint8_t { kDouble, kInt, kUInt };
+public:
+  enum class Kind : uint8_t { Double, Int, UInt };
 
   Number();
   explicit Number(double value);
@@ -49,7 +44,7 @@ class Number {
   explicit Number(uint64_t value);
 
   Kind kind() const;
-  // True for kInt / kUInt, false for kDouble.
+  // True for Int / UInt, false for Double.
   bool isInteger() const;
 
   // Lossy conversions. Values that do not fit are clamped instead of
@@ -67,7 +62,7 @@ class Number {
   bool operator==(const Number&) const;
   bool operator!=(const Number&) const;
 
- private:
+private:
   Kind kind_;
   double d_;
   int64_t i_;
@@ -80,17 +75,17 @@ using Data = std::variant<nullptr_t, bool, Number, std::string, Array, Object>;
 
 // Type of the value held by a Value object.
 enum class Type : uint8_t {
-  kNull,     // null value
-  kBoolean,  // boolean value (bool)
-  kNumber,   // number value (Number)
-  kString,   // UTF-8 string value (std::string)
-  kArray,    // array value (Array)
-  kObject    // object value (Object)
+  Null,    // null value
+  Boolean, // boolean value (bool)
+  Number,  // number value (Number)
+  String,  // UTF-8 string value (std::string)
+  Array,   // array value (Array)
+  Object   // object value (Object)
 };
 
 // JSON Reader
 class Reader {
- public:
+public:
   Reader();
   Reader& allowComments();
   // Maximum nesting depth accepted by the parser (default: 512).
@@ -99,7 +94,7 @@ class Reader {
   bool parseFile(std::string_view, Value&);
   std::string getError() const;
 
- private:
+private:
   bool parseValue(Value&);
   bool parseNull(Value&);
   bool parseTrue(Value&);
@@ -127,7 +122,7 @@ class Reader {
 
 // JSON Reader
 class Writer {
- public:
+public:
   Writer();
   Writer& emit_utf8();
   Writer& indent(std::string_view str);
@@ -135,7 +130,7 @@ class Writer {
   void writeValue(const Value&);
   const std::string& getOutput() const;
 
- private:
+private:
   void writeHex16Bit(unsigned);
   void writeIndent();
   void writeNull();
@@ -158,7 +153,7 @@ class Value {
   friend class Reader;
   friend class Writer;
 
- public:
+public:
   Value();
   Value(nullptr_t);
   Value(bool);
@@ -167,8 +162,7 @@ class Value {
   Value(uint64_t);
   // Any other integral type (int, unsigned, long, ...) is stored exactly.
   template <typename T,
-            typename = std::enable_if_t<std::is_integral_v<T> &&
-                                        !std::is_same_v<T, bool>>>
+            typename = std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>>>
   Value(T value) : data_(asInteger(value)) {}
   Value(const char*);
   Value(const std::string&);
@@ -213,8 +207,7 @@ class Value {
   // Clear contents of value
   void clear();
   // Generate a beautiful string
-  std::string dump(bool emit_utf8 = false,
-                   std::string_view indent = "    ") const;
+  std::string dump(bool emit_utf8 = false, std::string_view indent = "    ") const;
   // Get type
   constexpr Type type() const;
   bool isNull() const;
@@ -224,10 +217,9 @@ class Value {
   bool isArray() const;
   bool isObject() const;
 
- private:
+private:
   // Signed types keep their sign, unsigned types keep all 64 bits.
-  template <typename T>
-  static Number asInteger(T value) {
+  template <typename T> static Number asInteger(T value) {
     if constexpr (std::is_signed_v<T>)
       return Number(static_cast<int64_t>(value));
     else
@@ -236,4 +228,4 @@ class Value {
 
   Data data_;
 };
-}  // namespace json
+} // namespace json

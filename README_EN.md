@@ -74,13 +74,13 @@ representation they were written in:
 
 ```cpp
 class Number {
-  enum class Kind : uint8_t { kDouble, kInt, kUInt };
+  enum class Kind : uint8_t { Double, Int, UInt };
 };
 ```
 
-- `kInt`: an integer that fits into `int64_t` (`-9223372036854775808` … `9223372036854775807`);
-- `kUInt`: an integer above `INT64_MAX` that fits into `uint64_t`;
-- `kDouble`: fractions, exponent forms and `-0`.
+- `Int`: an integer that fits into `int64_t` (`-9223372036854775808` … `9223372036854775807`);
+- `UInt`: an integer above `INT64_MAX` that fits into `uint64_t`;
+- `Double`: fractions, exponent forms and `-0`.
 
 Consequently `{"id":12345678901234567890}` serializes to `12345678901234567890`
 without losing a single digit. `Value::asDouble()` / `asInt()` / `asInt64()`

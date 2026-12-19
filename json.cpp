@@ -1,9 +1,4 @@
-﻿/*
-Author: twoone3
-Last change: 2026.10.21
-Github: https://github.com/twoone-3/json
-*/
-#include "json.h"
+﻿#include "json.h"
 
 #include <charconv>
 #include <cmath>
@@ -17,19 +12,19 @@ Github: https://github.com/twoone-3/json
 // clang-format off
 #define JSON_SKIP_WHITE_SPACE if(!skipWhiteSpace())return false
 #define JSON_CHECK_OUT_OF_RANGE if (cur_ >= end_)return error("unexpected ending character")
-#define JSON_ASSERT(expr,msg) if (!(expr))Fatal(msg)
+#define JSON_ASSERT(expr,msg) if (!(expr))fatal(msg)
 // clang-format on
 
 namespace json {
 
-static void Fatal(const char* msg) {
+static void fatal(const char* msg) {
   perror(msg);
   exit(-1);
 }
 
 // Reads a file in binary mode. The content may contain NUL bytes, so the
 // length is taken from the file size instead of from strlen().
-static bool ReadFile(std::string_view path, std::string& content) {
+static bool readFile(std::string_view path, std::string& content) {
   const std::string filename(path);
   FILE* pfile = fopen(filename.c_str(), "rb");
   if (pfile == nullptr) return false;
@@ -59,10 +54,10 @@ struct DepthGuard {
   ~DepthGuard() { --depth; }
 };
 
-constexpr unsigned kReplacementCharacter = 0xFFFD;
-constexpr unsigned kDefaultMaxDepth = 512;
+constexpr unsigned REPLACEMENT_CHARACTER = 0xFFFD;
+constexpr unsigned DEFAULT_MAX_DEPTH = 512;
 
-}  // namespace
+} // namespace
 
 // ---------------------------------------------------------------- UTF-8 ----
 
@@ -71,7 +66,7 @@ constexpr unsigned kDefaultMaxDepth = 512;
 // Returns false when the bytes at *cur are not a well formed UTF-8 sequence
 // (bad continuation byte, overlong encoding, encoded surrogate, code point
 // above U+10FFFF, truncated sequence). *cur is only advanced on success.
-static bool DecodeUTF8(const char*& cur, const char* end, unsigned& codepoint) {
+static bool decodeUtf8(const char*& cur, const char* end, unsigned& codepoint) {
   if (cur >= end) return false;
   const unsigned char b0 = static_cast<unsigned char>(*cur);
 
@@ -121,8 +116,7 @@ static bool DecodeUTF8(const char*& cur, const char* end, unsigned& codepoint) {
     if (b0 == 0xF0 && b1 < 0x90) return false;
     // above U+10FFFF
     if (b0 == 0xF4 && b1 > 0x8F) return false;
-    codepoint = ((b0 & 0x07u) << 18) | ((b1 & 0x3Fu) << 12) |
-                ((b2 & 0x3Fu) << 6) | (b3 & 0x3Fu);
+    codepoint = ((b0 & 0x07u) << 18) | ((b1 & 0x3Fu) << 12) | ((b2 & 0x3Fu) << 6) | (b3 & 0x3Fu);
     cur += 4;
     return true;
   }
@@ -131,7 +125,7 @@ static bool DecodeUTF8(const char*& cur, const char* end, unsigned& codepoint) {
   return false;
 }
 
-static void CodePointToUTF8(std::string& s, unsigned u) {
+static void codePointToUtf8(std::string& s, unsigned u) {
   if (u <= 0x7F) {
     s += static_cast<char>(u & 0xFF);
   } else if (u <= 0x7FF) {
@@ -151,100 +145,99 @@ static void CodePointToUTF8(std::string& s, unsigned u) {
 
 // ---------------------------------------------------------------- Number ---
 
-Number::Number() : kind_(Kind::kDouble), d_(0.0), i_(0), u_(0) {}
+Number::Number() : kind_(Kind::Double), d_(0.0), i_(0), u_(0) {}
 
-Number::Number(double value) : kind_(Kind::kDouble), d_(value), i_(0), u_(0) {}
+Number::Number(double value) : kind_(Kind::Double), d_(value), i_(0), u_(0) {}
 
-Number::Number(int64_t value) : kind_(Kind::kInt), d_(0.0), i_(value), u_(0) {}
+Number::Number(int64_t value) : kind_(Kind::Int), d_(0.0), i_(value), u_(0) {}
 
-Number::Number(uint64_t value)
-    : kind_(Kind::kUInt), d_(0.0), i_(0), u_(value) {}
+Number::Number(uint64_t value) : kind_(Kind::UInt), d_(0.0), i_(0), u_(value) {}
 
 Number::Kind Number::kind() const { return kind_; }
 
-bool Number::isInteger() const { return kind_ != Kind::kDouble; }
+bool Number::isInteger() const { return kind_ != Kind::Double; }
 
 double Number::asDouble() const {
   switch (kind_) {
-    case Kind::kDouble:
+    case Kind::Double:
       return d_;
-    case Kind::kInt:
+    case Kind::Int:
       return static_cast<double>(i_);
-    case Kind::kUInt:
+    case Kind::UInt:
       return static_cast<double>(u_);
   }
   return 0.0;
 }
 
 int Number::asInt() const {
-  constexpr int64_t kMin = std::numeric_limits<int>::min();
-  constexpr int64_t kMax = std::numeric_limits<int>::max();
+  constexpr int64_t MIN_VALUE = std::numeric_limits<int>::min();
+  constexpr int64_t MAX_VALUE = std::numeric_limits<int>::max();
   switch (kind_) {
-    case Kind::kInt:
-      if (i_ < kMin) return static_cast<int>(kMin);
-      if (i_ > kMax) return static_cast<int>(kMax);
+    case Kind::Int:
+      if (i_ < MIN_VALUE) return static_cast<int>(MIN_VALUE);
+      if (i_ > MAX_VALUE) return static_cast<int>(MAX_VALUE);
       return static_cast<int>(i_);
-    case Kind::kUInt:
-      if (u_ > static_cast<uint64_t>(kMax)) return static_cast<int>(kMax);
+    case Kind::UInt:
+      if (u_ > static_cast<uint64_t>(MAX_VALUE)) return static_cast<int>(MAX_VALUE);
       return static_cast<int>(u_);
-    case Kind::kDouble:
+    case Kind::Double:
       break;
   }
   if (std::isnan(d_)) return 0;
-  if (d_ >= static_cast<double>(kMax)) return static_cast<int>(kMax);
-  if (d_ <= static_cast<double>(kMin)) return static_cast<int>(kMin);
+  if (d_ >= static_cast<double>(MAX_VALUE)) return static_cast<int>(MAX_VALUE);
+  if (d_ <= static_cast<double>(MIN_VALUE)) return static_cast<int>(MIN_VALUE);
   return static_cast<int>(d_);
 }
 
 unsigned Number::asUInt() const {
-  constexpr uint64_t kMax = std::numeric_limits<unsigned>::max();
+  constexpr uint64_t MAX_VALUE = std::numeric_limits<unsigned>::max();
   switch (kind_) {
-    case Kind::kInt:
+    case Kind::Int:
       if (i_ < 0) return 0;
-      if (static_cast<uint64_t>(i_) > kMax) return static_cast<unsigned>(kMax);
+      if (static_cast<uint64_t>(i_) > MAX_VALUE) return static_cast<unsigned>(MAX_VALUE);
       return static_cast<unsigned>(i_);
-    case Kind::kUInt:
-      if (u_ > kMax) return static_cast<unsigned>(kMax);
+    case Kind::UInt:
+      if (u_ > MAX_VALUE) return static_cast<unsigned>(MAX_VALUE);
       return static_cast<unsigned>(u_);
-    case Kind::kDouble:
+    case Kind::Double:
       break;
   }
-  if (!(d_ > 0.0)) return 0;  // also rejects NaN
-  if (d_ >= static_cast<double>(kMax)) return static_cast<unsigned>(kMax);
+  if (!(d_ > 0.0)) return 0; // also rejects NaN
+  if (d_ >= static_cast<double>(MAX_VALUE)) return static_cast<unsigned>(MAX_VALUE);
   return static_cast<unsigned>(d_);
 }
 
 int64_t Number::asInt64() const {
   switch (kind_) {
-    case Kind::kInt:
+    case Kind::Int:
       return i_;
-    case Kind::kUInt:
+    case Kind::UInt:
       if (u_ > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
         return std::numeric_limits<int64_t>::max();
       return static_cast<int64_t>(u_);
-    case Kind::kDouble:
+    case Kind::Double:
       break;
   }
   if (std::isnan(d_)) return 0;
-  constexpr double kMin = -9223372036854775808.0;  // -2^63
-  constexpr double kMax = 9223372036854775808.0;   //  2^63
-  if (d_ >= kMax) return std::numeric_limits<int64_t>::max();
-  if (d_ <= kMin) return std::numeric_limits<int64_t>::min();
+  constexpr double MIN_VALUE = -9223372036854775808.0; // -2^63
+  constexpr double MAX_VALUE = 9223372036854775808.0;  //  2^63
+  if (d_ >= MAX_VALUE) return std::numeric_limits<int64_t>::max();
+  if (d_ <= MIN_VALUE) return std::numeric_limits<int64_t>::min();
   return static_cast<int64_t>(d_);
 }
 
 uint64_t Number::asUInt64() const {
   switch (kind_) {
-    case Kind::kInt:
+    case Kind::Int:
       return static_cast<uint64_t>(i_ < 0 ? 0 : i_);
-    case Kind::kUInt:
+    case Kind::UInt:
       return u_;
-    case Kind::kDouble:
+    case Kind::Double:
       break;
   }
-  if (!(d_ > 0.0)) return 0;  // also rejects NaN
-  constexpr double kMax = 18446744073709551616.0;  // 2^64
-  if (d_ >= kMax) return std::numeric_limits<uint64_t>::max();
+  if (!(d_ > 0.0)) return 0;                           // also rejects NaN
+  constexpr double MAX_VALUE = 18446744073709551616.0; // 2^64
+  if (d_ >= MAX_VALUE) return std::numeric_limits<uint64_t>::max();
   return static_cast<uint64_t>(d_);
 }
 
@@ -253,17 +246,17 @@ std::string Number::toString() const {
   // ("-2.2250738585072014e-308" is 24 characters).
   char buffer[64];
   switch (kind_) {
-    case Kind::kInt: {
+    case Kind::Int: {
       const auto result = std::to_chars(buffer, buffer + sizeof buffer, i_);
       if (result.ec != std::errc{}) return "null";
       return std::string(buffer, result.ptr);
     }
-    case Kind::kUInt: {
+    case Kind::UInt: {
       const auto result = std::to_chars(buffer, buffer + sizeof buffer, u_);
       if (result.ec != std::errc{}) return "null";
       return std::string(buffer, result.ptr);
     }
-    case Kind::kDouble:
+    case Kind::Double:
       break;
   }
   // NaN and Infinity have no JSON representation.
@@ -276,10 +269,10 @@ std::string Number::toString() const {
 namespace {
 
 // Exact conversions used to compare a double against an integer.
-bool DoubleToInt64(double d, int64_t& out) {
-  constexpr double kMin = -9223372036854775808.0;  // -2^63
-  constexpr double kMax = 9223372036854775808.0;   //  2^63
-  if (!(d >= kMin && d < kMax)) return false;
+bool doubleToInt64(double d, int64_t& out) {
+  constexpr double MIN_VALUE = -9223372036854775808.0; // -2^63
+  constexpr double MAX_VALUE = 9223372036854775808.0;  //  2^63
+  if (!(d >= MIN_VALUE && d < MAX_VALUE)) return false;
   if (d != std::trunc(d)) return false;
   const int64_t value = static_cast<int64_t>(d);
   if (static_cast<double>(value) != d) return false;
@@ -287,9 +280,9 @@ bool DoubleToInt64(double d, int64_t& out) {
   return true;
 }
 
-bool DoubleToUInt64(double d, uint64_t& out) {
-  constexpr double kMax = 18446744073709551616.0;  // 2^64
-  if (!(d >= 0.0 && d < kMax)) return false;
+bool doubleToUInt64(double d, uint64_t& out) {
+  constexpr double MAX_VALUE = 18446744073709551616.0; // 2^64
+  if (!(d >= 0.0 && d < MAX_VALUE)) return false;
   if (d != std::trunc(d)) return false;
   const uint64_t value = static_cast<uint64_t>(d);
   if (static_cast<double>(value) != d) return false;
@@ -297,43 +290,36 @@ bool DoubleToUInt64(double d, uint64_t& out) {
   return true;
 }
 
-}  // namespace
+} // namespace
 
 bool Number::operator==(const Number& other) const {
-  if (kind_ == Kind::kDouble || other.kind_ == Kind::kDouble) {
+  if (kind_ == Kind::Double || other.kind_ == Kind::Double) {
     // Compare exactly when the double happens to be an exact integer.
-    if (kind_ == Kind::kDouble && other.kind_ == Kind::kDouble)
-      return d_ == other.d_;
-    const Number& d = (kind_ == Kind::kDouble) ? *this : other;
-    const Number& i = (kind_ == Kind::kDouble) ? other : *this;
+    if (kind_ == Kind::Double && other.kind_ == Kind::Double) return d_ == other.d_;
+    const Number& d = (kind_ == Kind::Double) ? *this : other;
+    const Number& i = (kind_ == Kind::Double) ? other : *this;
     int64_t di = 0;
     uint64_t du = 0;
-    if (i.kind_ == Kind::kInt) {
-      if (DoubleToInt64(d.d_, di)) return di == i.i_;
+    if (i.kind_ == Kind::Int) {
+      if (doubleToInt64(d.d_, di)) return di == i.i_;
       return d.d_ == static_cast<double>(i.i_);
     }
-    if (DoubleToUInt64(d.d_, du)) return du == i.u_;
+    if (doubleToUInt64(d.d_, du)) return du == i.u_;
     return d.d_ == static_cast<double>(i.u_);
   }
-  if (kind_ == Kind::kInt && other.kind_ == Kind::kInt) return i_ == other.i_;
-  if (kind_ == Kind::kUInt && other.kind_ == Kind::kUInt)
-    return u_ == other.u_;
+  if (kind_ == Kind::Int && other.kind_ == Kind::Int) return i_ == other.i_;
+  if (kind_ == Kind::UInt && other.kind_ == Kind::UInt) return u_ == other.u_;
   // One is signed, the other unsigned.
-  const int64_t si = (kind_ == Kind::kInt) ? i_ : other.i_;
-  const uint64_t ui = (kind_ == Kind::kUInt) ? u_ : other.u_;
+  const int64_t si = (kind_ == Kind::Int) ? i_ : other.i_;
+  const uint64_t ui = (kind_ == Kind::UInt) ? u_ : other.u_;
   return si >= 0 && static_cast<uint64_t>(si) == ui;
 }
 
 // ---------------------------------------------------------------- Reader ---
 
 Reader::Reader()
-    : cur_(nullptr),
-      begin_(nullptr),
-      end_(nullptr),
-      err_(nullptr),
-      allow_comments_(false),
-      depth_(0),
-      max_depth_(kDefaultMaxDepth) {}
+    : cur_(nullptr), begin_(nullptr), end_(nullptr), err_(nullptr), allow_comments_(false),
+      depth_(0), max_depth_(DEFAULT_MAX_DEPTH) {}
 
 Reader& Reader::allowComments() {
   allow_comments_ = true;
@@ -379,7 +365,7 @@ bool Reader::parse(std::string_view str, Value& value) {
 
 bool Reader::parseFile(std::string_view filename, Value& value) {
   std::string content;
-  if (!ReadFile(filename, content)) return false;
+  if (!readFile(filename, content)) return false;
   // Skip a leading UTF-8 BOM.
   if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF &&
       static_cast<unsigned char>(content[1]) == 0xBB &&
@@ -517,7 +503,7 @@ bool Reader::parseString(std::string& s) {
               // Lone low surrogate, invalid in JSON.
               return error("invalid surrogate pair");
             }
-            CodePointToUTF8(s, u);
+            codePointToUtf8(s, u);
           } break;
           default:
             return error("invalid escape");
@@ -528,15 +514,13 @@ bool Reader::parseString(std::string& s) {
       }
       default:
         if (static_cast<uint8_t>(c) < ' ')
-          return error(
-              "The ASCII code of the characters in the string must be greater "
-              "than 32");
+          return error("The ASCII code of the characters in the string must be greater "
+                       "than 32");
         if (static_cast<uint8_t>(c) >= 0x80) {
           // RFC 8259: the text has to be encoded in UTF-8.
           const char* next = cur_;
           unsigned codepoint = 0;
-          if (!DecodeUTF8(next, end_, codepoint))
-            return error("invalid UTF-8 sequence");
+          if (!decodeUtf8(next, end_, codepoint)) return error("invalid UTF-8 sequence");
           s.append(cur_, static_cast<size_t>(next - cur_));
           cur_ = next;
           continue;
@@ -670,8 +654,7 @@ bool Reader::parseNumber(Value& value) {
   if (!is_double) {
     // Keep integers exact. "-0" is kept as a double so that its sign
     // survives the round trip.
-    const bool negative_zero =
-        (number_end - cur_ == 2 && cur_[0] == '-' && cur_[1] == '0');
+    const bool negative_zero = (number_end - cur_ == 2 && cur_[0] == '-' && cur_[1] == '0');
     if (!negative_zero) {
       int64_t i = 0;
       auto result = std::from_chars(cur_, number_end, i);
@@ -695,8 +678,7 @@ bool Reader::parseNumber(Value& value) {
 
   double num = 0.0;
   auto result = std::from_chars(cur_, number_end, num);
-  if (result.ec == std::errc::result_out_of_range)
-    return error("number out of range");
+  if (result.ec == std::errc::result_out_of_range) return error("number out of range");
   if (result.ec != std::errc{}) return error("invalid number");
   cur_ = number_end;
   value = num;
@@ -775,34 +757,34 @@ Writer& Writer::indent(std::string_view str) {
 
 void Writer::writeValueFormatted(const Value& value) {
   switch (value.type()) {
-    case Type::kNull:
+    case Type::Null:
       return writeNull();
-    case Type::kBoolean:
+    case Type::Boolean:
       return writeBoolean(value);
-    case Type::kNumber:
+    case Type::Number:
       return writeNumber(value);
-    case Type::kString:
+    case Type::String:
       return writeString(value.asString());
-    case Type::kArray:
+    case Type::Array:
       return writeArrayFormatted(value);
-    case Type::kObject:
+    case Type::Object:
       return writeObjectFormatted(value);
   }
 }
 
 void Writer::writeValue(const Value& value) {
   switch (value.type()) {
-    case Type::kNull:
+    case Type::Null:
       return writeNull();
-    case Type::kBoolean:
+    case Type::Boolean:
       return writeBoolean(value);
-    case Type::kNumber:
+    case Type::Number:
       return writeNumber(value);
-    case Type::kString:
+    case Type::String:
       return writeString(value.asString());
-    case Type::kArray:
+    case Type::Array:
       return writeArray(value);
-    case Type::kObject:
+    case Type::Object:
       return writeObject(value);
   }
 }
@@ -810,29 +792,28 @@ void Writer::writeValue(const Value& value) {
 const std::string& Writer::getOutput() const { return out_; }
 
 void Writer::writeHex16Bit(unsigned u) {
-  constexpr const char hex2[513] =
-      "000102030405060708090a0b0c0d0e0f"
-      "101112131415161718191a1b1c1d1e1f"
-      "202122232425262728292a2b2c2d2e2f"
-      "303132333435363738393a3b3c3d3e3f"
-      "404142434445464748494a4b4c4d4e4f"
-      "505152535455565758595a5b5c5d5e5f"
-      "606162636465666768696a6b6c6d6e6f"
-      "707172737475767778797a7b7c7d7e7f"
-      "808182838485868788898a8b8c8d8e8f"
-      "909192939495969798999a9b9c9d9e9f"
-      "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
-      "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
-      "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
-      "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf"
-      "e0e1e2e3e4e5e6e7e8e9eaebecedeeef"
-      "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff";
+  constexpr const char HEX2[513] = "000102030405060708090a0b0c0d0e0f"
+                                   "101112131415161718191a1b1c1d1e1f"
+                                   "202122232425262728292a2b2c2d2e2f"
+                                   "303132333435363738393a3b3c3d3e3f"
+                                   "404142434445464748494a4b4c4d4e4f"
+                                   "505152535455565758595a5b5c5d5e5f"
+                                   "606162636465666768696a6b6c6d6e6f"
+                                   "707172737475767778797a7b7c7d7e7f"
+                                   "808182838485868788898a8b8c8d8e8f"
+                                   "909192939495969798999a9b9c9d9e9f"
+                                   "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+                                   "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+                                   "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
+                                   "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf"
+                                   "e0e1e2e3e4e5e6e7e8e9eaebecedeeef"
+                                   "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff";
   const unsigned hi = (u >> 8) & 0xFF;
   const unsigned lo = u & 0xFF;
-  out_ += hex2[2 * hi];
-  out_ += hex2[2 * hi + 1];
-  out_ += hex2[2 * lo];
-  out_ += hex2[2 * lo + 1];
+  out_ += HEX2[2 * hi];
+  out_ += HEX2[2 * hi + 1];
+  out_ += HEX2[2 * lo];
+  out_ += HEX2[2 * lo + 1];
 }
 
 void Writer::writeIndent() {
@@ -903,7 +884,7 @@ void Writer::writeString(std::string_view str) {
     // Multi byte sequence: the text has to be valid UTF-8.
     const char* next = cur;
     unsigned codepoint = 0;
-    if (DecodeUTF8(next, end, codepoint)) {
+    if (decodeUtf8(next, end, codepoint)) {
       if (emit_utf8_) {
         out_.append(cur, static_cast<size_t>(next - cur));
       } else if (codepoint < 0x10000) {
@@ -923,10 +904,10 @@ void Writer::writeString(std::string_view str) {
     }
     // Invalid UTF-8: substitute the replacement character.
     if (emit_utf8_) {
-      out_ += "\xEF\xBF\xBD";  // U+FFFD
+      out_ += "\xEF\xBF\xBD"; // U+FFFD
     } else {
       out_ += "\\u";
-      writeHex16Bit(kReplacementCharacter);
+      writeHex16Bit(REPLACEMENT_CHARACTER);
     }
     ++cur;
   }
@@ -1030,9 +1011,7 @@ Value& Value::operator=(Value&& other) noexcept {
   return *this;
 };
 
-bool Value::operator==(const Value& other) const {
-  return data_ == other.data_;
-}
+bool Value::operator==(const Value& other) const { return data_ == other.data_; }
 
 Value& Value::operator[](const std::string& index) {
   JSON_ASSERT(isObject() || isNull(), "Value must be object or null");
@@ -1043,7 +1022,7 @@ Value& Value::operator[](const std::string& index) {
 Value& Value::operator[](size_t index) {
   JSON_ASSERT(isArray() || isNull(), "Value must be array or null");
   if (isNull()) data_ = Array();
-  if (index >= asArray().size()) Fatal("index out of range");
+  if (index >= asArray().size()) fatal("index out of range");
   return asArray()[index];
 }
 
@@ -1105,11 +1084,11 @@ void Value::append(Value&& value) {
 
 size_t Value::size() const {
   switch (type()) {
-    case Type::kString:
+    case Type::String:
       return asString().size();
-    case Type::kArray:
+    case Type::Array:
       return asArray().size();
-    case Type::kObject:
+    case Type::Object:
       return asObject().size();
     default:
       break;
@@ -1119,13 +1098,13 @@ size_t Value::size() const {
 
 bool Value::empty() const {
   switch (type()) {
-    case Type::kNull:
+    case Type::Null:
       return true;
-    case Type::kString:
+    case Type::String:
       return asString().empty();
-    case Type::kArray:
+    case Type::Array:
       return asArray().empty();
-    case Type::kObject:
+    case Type::Object:
       return asObject().empty();
     default:
       break;
@@ -1140,19 +1119,19 @@ bool Value::contains(const std::string& key) const {
 
 void Value::clear() {
   switch (type()) {
-    case Type::kString:
+    case Type::String:
       asString().clear();
       break;
-    case Type::kArray:
+    case Type::Array:
       asArray().clear();
       break;
-    case Type::kObject:
+    case Type::Object:
       asObject().clear();
       break;
     default:
       break;
   }
-  // type_ = Type::kNull;
+  // type_ = Type::Null;
 }
 
 std::string Value::dump(bool emit_utf8, std::string_view indent) const {
@@ -1167,16 +1146,16 @@ std::string Value::dump(bool emit_utf8, std::string_view indent) const {
 
 constexpr Type Value::type() const { return static_cast<Type>(data_.index()); }
 
-bool Value::isNull() const { return type() == Type::kNull; }
+bool Value::isNull() const { return type() == Type::Null; }
 
-bool Value::isBool() const { return type() == Type::kBoolean; }
+bool Value::isBool() const { return type() == Type::Boolean; }
 
-bool Value::isNumber() const { return type() == Type::kNumber; }
+bool Value::isNumber() const { return type() == Type::Number; }
 
-bool Value::isString() const { return type() == Type::kString; }
+bool Value::isString() const { return type() == Type::String; }
 
-bool Value::isArray() const { return type() == Type::kArray; }
+bool Value::isArray() const { return type() == Type::Array; }
 
-bool Value::isObject() const { return type() == Type::kObject; }
+bool Value::isObject() const { return type() == Type::Object; }
 
-}  // namespace json
+} // namespace json

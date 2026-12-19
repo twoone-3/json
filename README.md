@@ -70,13 +70,13 @@ using Data   = std::variant<nullptr_t, bool, Number, std::string, Array, Object>
 
 ```cpp
 class Number {
-  enum class Kind : uint8_t { kDouble, kInt, kUInt };
+  enum class Kind : uint8_t { Double, Int, UInt };
 };
 ```
 
-- `kInt`：能放进 `int64_t` 的整数（`-9223372036854775808` – `9223372036854775807`）；
-- `kUInt`：超过 `INT64_MAX` 但能放进 `uint64_t` 的整数；
-- `kDouble`：小数、指数形式以及 `-0`。
+- `Int`：能放进 `int64_t` 的整数（`-9223372036854775808` – `9223372036854775807`）；
+- `UInt`：超过 `INT64_MAX` 但能放进 `uint64_t` 的整数；
+- `Double`：小数、指数形式以及 `-0`。
 
 整数按 64 位精确保留：`{"id":12345678901234567890}` 解析后再序列化仍是
 `12345678901234567890`，每一位都不会丢失。
