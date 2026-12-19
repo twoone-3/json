@@ -145,7 +145,7 @@ void runJsonTestSuite() {
 // 划分原则：凡是 JSONTestSuite（test/jsonsuite/，95 个 y_ + 188 个 n_ 用例）
 // 已经覆盖的断言都不在这里重复——JSON 语法本身的正误、各种转义与数字写法、
 // 基本类型、dump() 往返等，一律交给官方套件。这里只保留它表达不了的部分：
-//   * 本库的扩展：注释、嵌套深度上限、emit_utf8 输出
+//   * 本库的扩展：注释、嵌套深度上限、emitUtf8 输出
 //   * API 层面的行为：类型判断、数值转换、getError()、重复键
 //   * 曾经报告过的缺陷：缓冲区溢出、越界读、UTF-8 静默改写、整数精度丢失等
 void runBehaviorTests() {
@@ -289,12 +289,12 @@ void runBehaviorTests() {
       check(!parses(text), "invalid UTF-8 rejected");
   }
 
-  // 9) emit_utf8 模式也不能输出非法 UTF-8
+  // 9) emitUtf8 模式也不能输出非法 UTF-8
   {
     Value v(std::string("\xC3\x28"));
     const string d = v.dump(true);
     check(d == "\"\xEF\xBF\xBD(\"",
-          "emit_utf8 substitutes U+FFFD, got: " + d);
+          "emitUtf8 substitutes U+FFFD, got: " + d);
   }
 
   // 10) 整数必须精确保留

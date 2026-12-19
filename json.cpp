@@ -57,6 +57,13 @@ struct DepthGuard {
 constexpr unsigned REPLACEMENT_CHARACTER = 0xFFFD;
 constexpr unsigned DEFAULT_MAX_DEPTH = 512;
 
+// Exact powers of two used when converting between double and 64-bit integers.
+// INT64_MAX (2^63 - 1) and UINT64_MAX (2^64 - 1) are not exactly representable
+// as double, so the safe bounds are 2^63 and 2^64 (upper bounds exclusive).
+constexpr double INT64_MIN_AS_DOUBLE = -0x1p63;   // -2^63
+constexpr double INT64_UPPER_AS_DOUBLE = 0x1p63;  //  2^63
+constexpr double UINT64_UPPER_AS_DOUBLE = 0x1p64; //  2^64
+
 } // namespace
 
 // ---------------------------------------------------------------- UTF-8 ----
@@ -219,10 +226,8 @@ int64_t Number::asInt64() const {
       break;
   }
   if (std::isnan(d_)) return 0;
-  constexpr double MIN_VALUE = -9223372036854775808.0; // -2^63
-  constexpr double MAX_VALUE = 9223372036854775808.0;  //  2^63
-  if (d_ >= MAX_VALUE) return std::numeric_limits<int64_t>::max();
-  if (d_ <= MIN_VALUE) return std::numeric_limits<int64_t>::min();
+  if (d_ >= INT64_UPPER_AS_DOUBLE) return std::numeric_limits<int64_t>::max();
+  if (d_ <= INT64_MIN_AS_DOUBLE) return std::numeric_limits<int64_t>::min();
   return static_cast<int64_t>(d_);
 }
 
@@ -235,9 +240,8 @@ uint64_t Number::asUInt64() const {
     case Kind::Double:
       break;
   }
-  if (!(d_ > 0.0)) return 0;                           // also rejects NaN
-  constexpr double MAX_VALUE = 18446744073709551616.0; // 2^64
-  if (d_ >= MAX_VALUE) return std::numeric_limits<uint64_t>::max();
+  if (!(d_ > 0.0)) return 0; // also rejects NaN
+  if (d_ >= UINT64_UPPER_AS_DOUBLE) return std::numeric_limits<uint64_t>::max();
   return static_cast<uint64_t>(d_);
 }
 
@@ -270,9 +274,7 @@ namespace {
 
 // Exact conversions used to compare a double against an integer.
 bool doubleToInt64(double d, int64_t& out) {
-  constexpr double MIN_VALUE = -9223372036854775808.0; // -2^63
-  constexpr double MAX_VALUE = 9223372036854775808.0;  //  2^63
-  if (!(d >= MIN_VALUE && d < MAX_VALUE)) return false;
+  if (!(d >= INT64_MIN_AS_DOUBLE && d < INT64_UPPER_AS_DOUBLE)) return false;
   if (d != std::trunc(d)) return false;
   const int64_t value = static_cast<int64_t>(d);
   if (static_cast<double>(value) != d) return false;
@@ -281,8 +283,7 @@ bool doubleToInt64(double d, int64_t& out) {
 }
 
 bool doubleToUInt64(double d, uint64_t& out) {
-  constexpr double MAX_VALUE = 18446744073709551616.0; // 2^64
-  if (!(d >= 0.0 && d < MAX_VALUE)) return false;
+  if (!(d >= 0.0 && d < UINT64_UPPER_AS_DOUBLE)) return false;
   if (d != std::trunc(d)) return false;
   const uint64_t value = static_cast<uint64_t>(d);
   if (static_cast<double>(value) != d) return false;
@@ -745,7 +746,7 @@ bool Reader::error(const char* err) {
 
 Writer::Writer() : out_(), depth_of_indentation_(0), emit_utf8_(false) {}
 
-Writer& Writer::emit_utf8() {
+Writer& Writer::emitUtf8() {
   emit_utf8_ = true;
   return *this;
 }
@@ -1136,7 +1137,7 @@ void Value::clear() {
 
 std::string Value::dump(bool emit_utf8, std::string_view indent) const {
   Writer w;
-  if (emit_utf8) w.emit_utf8();
+  if (emit_utf8) w.emitUtf8();
   w.indent(indent);
   w.writeValueFormatted(*this);
   return w.getOutput();

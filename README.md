@@ -18,7 +18,7 @@ GitHub 上已有 nlohmann/json、jsoncpp、RapidJSON 等成熟的 JSON 库。本
 - 支持 JSON 全部六种数据类型：`null`、`true/false`、数字、字符串、数组、对象
 - 解析字符串 / 文件：`Reader::parse`、`Reader::parseFile`（自动跳过 UTF-8 BOM）
 - 序列化：紧凑输出（`Writer::writeValue`）与美化输出（`Writer::writeValueFormatted`，缩进可配置），也可直接使用 `Value::dump()`
-- 字符串转义与 `\uXXXX` 处理；`Writer::emit_utf8()` 可选输出 UTF-8 而非转义
+- 字符串转义与 `\uXXXX` 处理；`Writer::emitUtf8()` 可选输出 UTF-8 而非转义
 - 整数按 64 位精确保留（`12345678901234567890` 往返后不变），小数与指数形式按 `double` 存储
 - 严格校验 UTF-8：解析器拒绝非法 UTF-8 字节序列，序列化器把非法字节替换为 `U+FFFD`
 - 限制嵌套深度（默认 512 层，`Reader::maxDepth()` 可调），避免超深输入导致栈溢出
@@ -97,7 +97,7 @@ class Number {
 
 - `writeValue`：紧凑输出（无多余空白）；
 - `writeValueFormatted`：美化输出，缩进字符串可配置（`Writer::indent`），默认 4 空格；
-- `emit_utf8()`：非 ASCII 字符直接以 UTF-8 输出，而不是 `\uXXXX`；
+- `emitUtf8()`：非 ASCII 字符直接以 UTF-8 输出，而不是 `\uXXXX`；
 - `NaN` / `Infinity` 没有 JSON 表示，一律输出 `null`；
 - `Value::dump(emit_utf8, indent)` 为一行式便捷接口，内部即使用 `Writer`。
 
@@ -161,7 +161,7 @@ class Number {
 
 - **端到端样例**：`test/` 下的每份文档都必须解析成功，且 `Value::dump()` 的结果能重新解析（往返一致）；
 - **JSONTestSuite**：遍历 `test/jsonsuite/`，要求 95 个 `y_` 全部解析成功、188 个 `n_` 全部被拒绝，并检查 `Value::dump()` 的结果能被重新解析（往返一致性）；`i_` 只统计；
-- **行为与回归测试**：只覆盖官方套件表达不了的部分 —— 本库的扩展（注释、嵌套深度上限、`emit_utf8`）、API 层面的行为（类型判断、数值转换、`getError()`、重复键），以及历史缺陷的回归覆盖（数字缓冲区溢出、`NaN`/`Infinity`、注释吞字符、越界读、栈溢出、非法 UTF-8 静默改写、整数精度丢失等）。JSON 语法本身的正误一律由官方套件负责，不在这里重复；
+- **行为与回归测试**：只覆盖官方套件表达不了的部分 —— 本库的扩展（注释、嵌套深度上限、`emitUtf8`）、API 层面的行为（类型判断、数值转换、`getError()`、重复键），以及历史缺陷的回归覆盖（数字缓冲区溢出、`NaN`/`Infinity`、注释吞字符、越界读、栈溢出、非法 UTF-8 静默改写、整数精度丢失等）。JSON 语法本身的正误一律由官方套件负责，不在这里重复；
 - **退出码**：任一检查失败即返回非零退出码，并打印 `N/M checks passed` 汇总。
 
 当前结果：**72/72 checks passed**（其中 JSONTestSuite：95/95 `y_`、188/188 `n_`、0 个往返失败）。

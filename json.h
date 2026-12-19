@@ -124,7 +124,7 @@ private:
 class Writer {
 public:
   Writer();
-  Writer& emit_utf8();
+  Writer& emitUtf8();
   Writer& indent(std::string_view str);
   void writeValueFormatted(const Value&);
   void writeValue(const Value&);

@@ -18,7 +18,7 @@ There are already mature JSON libraries like nlohmann/json, jsoncpp and RapidJSO
 - All six JSON types: `null`, `true` / `false`, number, string, array, object
 - Parse from a string (`Reader::parse`) or a file (`Reader::parseFile`, skips UTF-8 BOM)
 - Serialize compactly (`Writer::writeValue`) or pretty-printed (`Writer::writeValueFormatted`, configurable indent); or simply use `Value::dump()`
-- Escape sequences and `\uXXXX`; `Writer::emit_utf8()` can emit UTF-8 instead of escapes
+- Escape sequences and `\uXXXX`; `Writer::emitUtf8()` can emit UTF-8 instead of escapes
 - Integers are kept exactly as 64-bit values (`12345678901234567890` survives a round trip); fractions and exponent forms are stored as `double`
 - Strict UTF-8 validation: the reader rejects malformed UTF-8 byte sequences, the writer replaces invalid bytes with `U+FFFD`
 - Bounded nesting depth (512 by default, tunable via `Reader::maxDepth()`) so that deeply nested input cannot exhaust the stack
@@ -101,7 +101,7 @@ Hand-written recursive descent, single pass, no backtracking:
 
 - `writeValue`: compact output (no extra whitespace);
 - `writeValueFormatted`: pretty output; the indent string is configurable via `Writer::indent` (4 spaces by default);
-- `emit_utf8()`: emit non-ASCII characters as UTF-8 instead of `\uXXXX`;
+- `emitUtf8()`: emit non-ASCII characters as UTF-8 instead of `\uXXXX`;
 - `NaN` / `Infinity` have no JSON representation and are written as `null`;
 - `Value::dump(emit_utf8, indent)` is a one-line convenience built on top of `Writer`.
 
@@ -168,7 +168,7 @@ naming convention is:
 
 - **End-to-end documents**: every document in `test/` must parse, and `Value::dump()` must re-parse to an equal value (round-trip);
 - **JSONTestSuite**: walks `test/jsonsuite/`, requires all 95 `y_` cases to parse and all 188 `n_` cases to be rejected, and verifies that `Value::dump()` can be re-parsed (round-trip); `i_` cases are only counted;
-- **Behaviour & regression tests**: only cover what the official suite cannot express — this library's extensions (comments, the nesting-depth limit, `emit_utf8`), API-level behaviour (type predicates, numeric conversion, `getError()`, duplicate keys), and regression coverage for known defects (number buffer overflow, `NaN` / `Infinity`, comments eating a character, out-of-bounds reads, stack overflow, silent rewriting of invalid UTF-8, loss of integer precision, …). Whether a document is valid JSON at all is left to the official suite and is not repeated here;
+- **Behaviour & regression tests**: only cover what the official suite cannot express — this library's extensions (comments, the nesting-depth limit, `emitUtf8`), API-level behaviour (type predicates, numeric conversion, `getError()`, duplicate keys), and regression coverage for known defects (number buffer overflow, `NaN` / `Infinity`, comments eating a character, out-of-bounds reads, stack overflow, silent rewriting of invalid UTF-8, loss of integer precision, …). Whether a document is valid JSON at all is left to the official suite and is not repeated here;
 - **Exit code**: any failed check makes the program return a non-zero exit code, and it prints an `N/M checks passed` summary.
 
 Current result: **72/72 checks passed** (JSONTestSuite: 95/95 `y_`, 188/188 `n_`, 0 round-trip failures).
